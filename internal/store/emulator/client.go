@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -139,6 +140,15 @@ func (r *Runtime) Execute(input Request) (response *http.Response, err error) {
 		}
 
 		parameters = native
+		if os.Getenv("IPATOOL_DEBUG_AUTH_PARAMS") != "" {
+			for k, v := range native {
+				if k == "password" || k == "appleId" {
+					fmt.Fprintf(os.Stderr, "authparam %s=<redacted>\n", k)
+				} else {
+					fmt.Fprintf(os.Stderr, "authparam %s=%v\n", k, v)
+				}
+			}
+		}
 
 		if _, err = r.Invoke(session, "setDelegate:", task); err != nil {
 			return nil, err
