@@ -43,6 +43,9 @@ type LoginInput struct {
 	Email    string
 	Password string
 	AuthCode string
+	// Why is the authentication purpose sent to Apple ("signIn" by
+	// default; "purchase" mints a commerce-scoped token).
+	Why string
 	// Endpoint is deprecated. Login always uses the SAP configuration from
 	// Apple's current bag so unsigned or caller-selected fallbacks are impossible.
 	Endpoint string
@@ -100,7 +103,7 @@ func (t *appstore) legacyLogin(input LoginInput) (LoginOutput, error) {
 		return LoginOutput{}, errors.New("SAP action signer factory returned nil")
 	}
 
-	acc, loginErr := t.login(input.Email, input.Password, authCode, guid, bag.SAPConfig.AuthEndpoint, signer)
+	acc, loginErr := t.login(input.Email, input.Password, authCode, guid, bag.SAPConfig.AuthEndpoint, signer, input.Why)
 	closeErr := signer.Close()
 
 	if closeErr != nil {
@@ -183,8 +186,8 @@ type loginResult struct {
 
 var storeCookieDSIDPattern = regexp.MustCompile(`(?:^|[ ,])mz_at(?:0|_ssl)-([0-9]+)=`)
 
-func (t *appstore) login(email, password, authCode, guid, endpoint string, signer ActionSigner) (Account, error) {
-	request := t.loginRequest(email, password, authCode, guid, endpoint, 1, signer)
+func (t *appstore) login(email, password, authCode, guid, endpoint string, signer ActionSigner, why string) (Account, error) {
+	request := t.loginRequest(email, password, authCode, guid, endpoint, 1, signer, why)
 	redirects := 0
 
 	var (
@@ -231,7 +234,7 @@ func (t *appstore) login(email, password, authCode, guid, endpoint string, signe
 		}
 
 		attempt++
-		request = t.loginRequest(email, password, authCode, guid, request.URL, attempt, signer)
+		request = t.loginRequest(email, password, authCode, guid, request.URL, attempt, signer, why)
 	}
 
 	sf, err := res.GetHeader(HTTPHeaderStoreFront)
@@ -575,7 +578,7 @@ func authenticationRedirectError(err error, status int, location string) error {
 	})
 }
 
-func (t *appstore) loginRequest(email, password, authCode, guid, endpoint string, attempt int, signer ActionSigner) http.Request {
+func (t *appstore) loginRequest(email, password, authCode, guid, endpoint string, attempt int, signer ActionSigner, why string) http.Request {
 	headers := map[string]string{
 		"Content-Type": "application/x-apple-plist",
 		"User-Agent":   storeAuthenticationUserAgent,
@@ -611,7 +614,7 @@ func (t *appstore) loginRequest(email, password, authCode, guid, endpoint string
 				"guid":     guid,
 				"password": fmt.Sprintf("%s%s", password, strings.ReplaceAll(authCode, " ", "")),
 				"rmp":      "0",
-				"why":      "signIn",
+				"why":      whyOrDefault(why),
 			},
 		},
 	}
@@ -652,4 +655,11 @@ func authenticationRetryAfter(value string, now time.Time) (time.Duration, bool)
 	}
 
 	return 0, false
+}
+
+func whyOrDefault(why string) string {
+	if why == "" {
+		return "signIn"
+	}
+	return why
 }
