@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -304,6 +305,17 @@ func (b *Backend) requestTransport(input emulator.Request) func(*http.Request) (
 	client := &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 	return func(request *http.Request) (*http.Response, error) {
+		if os.Getenv("IPATOOL_DEBUG_HEADERS") != "" {
+			fmt.Fprintf(os.Stderr, "req %s %s%s\n", request.Method, request.URL.Host, request.URL.Path)
+			for k, vs := range request.Header {
+				v := strings.Join(vs, ",")
+				lk := strings.ToLower(k)
+				if strings.Contains(lk, "token") || strings.Contains(lk, "cookie") || strings.Contains(lk, "signature") || strings.Contains(lk, "amd") || strings.Contains(lk, "i-md") {
+					v = "<redacted len=" + fmt.Sprint(len(v)) + ">"
+				}
+				fmt.Fprintf(os.Stderr, "hdr %s: %s\n", k, v)
+			}
+		}
 		if b.jar != nil && request.Header.Get("Cookie") == "" {
 			for _, cookie := range b.jar.Cookies(request.URL) {
 				request.AddCookie(cookie)
