@@ -44,6 +44,8 @@ type AppStore interface {
 	MachineDataHeaders() (map[string]string, error)
 	// NewActionSigner creates a SAP action signer; caller must Close it.
 	NewActionSigner() (ActionSigner, error)
+	// CommerceRequest sends a raw request through the framework pipeline.
+	CommerceRequest(input CommerceRequestInput) (CommerceResponse, error)
 }
 
 type appstore struct {

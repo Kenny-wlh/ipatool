@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"github.com/majd/ipatool/v2/internal/storeauth"
+	"github.com/majd/ipatool/v2/pkg/http"
 )
 
 // MachineDataHeaders returns fresh X-Apple-I-MD* anisette headers for the
@@ -79,4 +80,48 @@ func (t *appstore) NewActionSigner() (ActionSigner, error) {
 		return nil, errors.New("SAP action signer factory returned nil")
 	}
 	return signer, nil
+}
+
+// CommerceRequestInput is a raw commerce HTTP request sent through the
+// AppleMediaServices framework layer (which adds device/framework headers
+// raw HTTP cannot reproduce).
+type CommerceRequestInput struct {
+	Method  string
+	URL     string
+	Headers map[string]string
+	Body    []byte
+	Sign    bool
+}
+
+// CommerceResponse is the raw commerce HTTP response.
+type CommerceResponse struct {
+	StatusCode int
+	Body       []byte
+}
+
+// CommerceRequest sends a request through the framework request pipeline.
+// When Sign is set, the body is SAP-signed into X-Apple-ActionSignature.
+func (t *appstore) CommerceRequest(input CommerceRequestInput) (CommerceResponse, error) {
+	req := http.Request{
+		Method:         input.Method,
+		URL:            input.URL,
+		Headers:        input.Headers,
+		ResponseFormat: http.ResponseFormatRaw,
+	}
+	if input.Body != nil {
+		req.Payload = &http.RawPayload{Content: input.Body}
+	}
+	if input.Sign {
+		signer, err := t.NewActionSigner()
+		if err != nil {
+			return CommerceResponse{}, err
+		}
+		defer signer.Close()
+		req.ActionSigner = signer
+	}
+	res, err := t.ownedAppsClient.Send(req)
+	if err != nil {
+		return CommerceResponse{}, err
+	}
+	return CommerceResponse{StatusCode: res.StatusCode, Body: res.Data}, nil
 }
