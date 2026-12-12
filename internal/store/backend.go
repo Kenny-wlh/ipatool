@@ -305,6 +305,14 @@ func (b *Backend) requestTransport(input emulator.Request) func(*http.Request) (
 	client := &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 	return func(request *http.Request) (*http.Response, error) {
+		if ua := os.Getenv("IPATOOL_CLIENT_UA"); ua != "" {
+			request.Header.Set("User-Agent", ua)
+		}
+		if app := os.Getenv("IPATOOL_CLIENT_APP"); app != "" {
+			if request.Header.Get("X-Apple-Client-Application") != "" {
+				request.Header.Set("X-Apple-Client-Application", app)
+			}
+		}
 		if os.Getenv("IPATOOL_DEBUG_HEADERS") != "" {
 			fmt.Fprintf(os.Stderr, "req %s %s%s\n", request.Method, request.URL.Host, request.URL.Path)
 			for k, vs := range request.Header {
