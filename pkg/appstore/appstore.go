@@ -40,6 +40,10 @@ type AppStore interface {
 	GetVersionMetadata(input GetVersionMetadataInput) (GetVersionMetadataOutput, error)
 	// Bag fetches the bag which contains endpoint definitions.
 	Bag(input BagInput) (BagOutput, error)
+	// MachineDataHeaders returns fresh anisette device-proof headers.
+	MachineDataHeaders() (map[string]string, error)
+	// NewActionSigner creates a SAP action signer; caller must Close it.
+	NewActionSigner() (ActionSigner, error)
 }
 
 type appstore struct {
